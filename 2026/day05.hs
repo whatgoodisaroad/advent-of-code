@@ -1,7 +1,7 @@
-import Control.Monad (guard)
 import Control.Monad.Identity (Identity)
 import Data.Char (digitToInt, intToDigit)
 import Data.List (nub)
+import Data.Set (Set, empty, insert, member, singleton, toList)
 import Numeric (showOct)
 import Text.Parsec (ParsecT, sepBy)
 import Text.ParserCombinators.Parsec (char, digit, parse, try, string, (<|>))
@@ -64,23 +64,21 @@ reachable3 cs = do
   return $ foldr eval1 0 [c1, c2, c3]
 
 reachableN :: [Cmd] -> [Int]
-reachableN cs = 0 : dp !! 0
+reachableN cs = toList $ s (singleton 0) [0]
   where
-    dp :: [[Int]]
-    dp = [ f i | i <- [0..] ]
-    f :: Int -> [Int]
-    f r = do
-      c <- cs
-      let r' = safeEval1 c r
-      guard $ r /= r'
-      nub $ r' : dp !! r'
+    s :: Set Int -> [Int] -> Set Int
+    s vs [] = vs
+    s vs (f:fs) = let
+        vs' = insert f vs
+        ns = filter (not . flip member vs') $ map (flip safeEval1 f) cs
+        fs' = fs ++ ns
+      in s vs' fs'
 
 main :: IO ()
 main = do
-  -- f <- readFile "day05.input.txt"
-  let f = "[9] [*9] [/2] [1->9] [oct] [bksp]"
+  f <- readFile "day05.input.txt"
   let Right cs = parse (sepBy cmdP $ char ' ') "" f
   putStr "Part 1: "
   print $ sum $ nub $ reachable3 cs
   putStr "Part 2: "
-  print $ reachableN cs
+  print $ sum $ reachableN cs
